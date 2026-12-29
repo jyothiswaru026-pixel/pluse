@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "PrivateUserPrefs": {
+      "title": "PrivateUserPrefs",
+      "description": "Owner-only account preferences for the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "darkTheme": { "type": "boolean", "description": "Whether dark mode is enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "darkTheme", "createdAt", "updatedAt"]
+    },
+    "PostRef": {
+      "title": "PostRef",
+      "description": "Owner-scoped reference to a liked or saved post ID.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "description": "Referenced post document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["postId", "createdAt"]
+    },
+    "FollowingRef": {
+      "title": "FollowingRef",
+      "description": "Owner-scoped reference to a followed creator UID.",
+      "type": "object",
+      "properties": {
+        "targetUserId": { "type": "string", "description": "UID of the followed creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["targetUserId", "createdAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public creator profile with no PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Display name (1-40 chars)." },
+        "handle": { "type": "string", "description": "Public handle without @ (2-24 chars)." },
+        "bio": { "type": "string", "description": "Short creator bio (0-180 chars)." },
+        "photoUrl": { "type": "string", "description": "Optional HTTPS avatar URL." },
+        "accentKey": { "type": "string", "enum": ["CORAL", "INDIGO", "SUNSET", "EMERALD", "BERRY", "OBSIDIAN"], "description": "Avatar/accent theme key." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"], "description": "Must be PUBLIC for directory discovery." },
+        "postsCount": { "type": "integer", "description": "Total published posts count." },
+        "followersCount": { "type": "integer", "description": "Total followers count." },
+        "followingCount": { "type": "integer", "description": "Total following count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "handle", "bio", "accentKey", "visibility", "postsCount", "followersCount", "followingCount", "createdAt", "updatedAt"]
+    },
+    "FollowerEdge": {
+      "title": "FollowerEdge",
+      "description": "Follower relationship edge under a creator's public profile.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string", "description": "UID of the user following." },
+        "targetUserId": { "type": "string", "description": "UID of the creator being followed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["followerId", "targetUserId", "createdAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "A public social feed post with styled card or optional HTTPS image.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "Author Firebase Auth UID." },
+        "authorName": { "type": "string", "description": "Denormalized author display name." },
+        "authorHandle": { "type": "string", "description": "Denormalized author handle." },
+        "authorPhotoUrl": { "type": "string", "description": "Optional HTTPS author avatar URL." },
+        "authorAccentKey": { "type": "string", "enum": ["CORAL", "INDIGO", "SUNSET", "EMERALD", "BERRY", "OBSIDIAN"], "description": "Author avatar accent key." },
+        "caption": { "type": "string", "description": "Post caption text (1-500 chars)." },
+        "imageUrl": { "type": "string", "description": "Optional HTTPS photo URL." },
+        "cardStyle": { "type": "string", "enum": ["SUNSET", "MIDNIGHT", "AURORA", "MATCHA", "CORAL", "STUDIO"], "description": "Styled moment card visual theme." },
+        "topic": { "type": "string", "enum": ["DAILY", "PHOTO", "DESIGN", "TRAVEL", "MUSIC", "FOOD", "TECH"], "description": "Topic category tag." },
+        "location": { "type": "string", "description": "Optional location label (max 48 chars)." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"], "description": "Must be PUBLIC for feed listing." },
+        "likesCount": { "type": "integer", "description": "Denormalized like counter." },
+        "commentsCount": { "type": "integer", "description": "Denormalized comment counter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "authorAccentKey", "caption", "cardStyle", "topic", "visibility", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "LikeEdge": {
+      "title": "LikeEdge",
+      "description": "Atomic like edge keyed by user UID under a post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the user who liked." },
+        "postId": { "type": "string", "description": "ID of the liked post." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "postId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Real-time comment on a post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "description": "Parent post document ID." },
+        "authorId": { "type": "string", "description": "Comment author UID." },
+        "authorName": { "type": "string", "description": "Denormalized author display name." },
+        "authorHandle": { "type": "string", "description": "Denormalized author handle." },
+        "authorPhotoUrl": { "type": "string", "description": "Optional HTTPS author avatar URL." },
+        "authorAccentKey": { "type": "string", "enum": ["CORAL", "INDIGO", "SUNSET", "EMERALD", "BERRY", "OBSIDIAN"], "description": "Author avatar accent key." },
+        "text": { "type": "string", "description": "Comment body (1-280 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["postId", "authorId", "authorName", "authorHandle", "authorAccentKey", "text", "createdAt", "updatedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Short ephemeral visual story card.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "Story author UID." },
+        "authorName": { "type": "string", "description": "Denormalized author display name." },
+        "authorHandle": { "type": "string", "description": "Denormalized author handle." },
+        "authorPhotoUrl": { "type": "string", "description": "Optional HTTPS author avatar URL." },
+        "authorAccentKey": { "type": "string", "enum": ["CORAL", "INDIGO", "SUNSET", "EMERALD", "BERRY", "OBSIDIAN"], "description": "Author avatar accent key." },
+        "text": { "type": "string", "description": "Story headline text (1-180 chars)." },
+        "cardStyle": { "type": "string", "enum": ["SUNSET", "MIDNIGHT", "AURORA", "MATCHA", "CORAL", "STUDIO"], "description": "Story gradient backdrop style." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"], "description": "Must be PUBLIC for stories bar." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "authorAccentKey", "text", "cardStyle", "visibility", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-scoped activity notification triggered by social interactions.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "description": "UID of notification owner." },
+        "actorId": { "type": "string", "description": "UID of user who triggered the event." },
+        "actorName": { "type": "string", "description": "Display name of actor." },
+        "actorHandle": { "type": "string", "description": "Handle of actor." },
+        "actorPhotoUrl": { "type": "string", "description": "Optional HTTPS avatar URL of actor." },
+        "type": { "type": "string", "enum": ["LIKE", "COMMENT", "FOLLOW"], "description": "Interaction event type." },
+        "postId": { "type": "string", "description": "Optional related post ID." },
+        "snippet": { "type": "string", "description": "Optional short preview snippet (max 120 chars)." },
+        "read": { "type": "boolean", "description": "Whether recipient has viewed the notification." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["recipientId", "actorId", "actorName", "actorHandle", "type", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUserPrefs" },
+      "description": "Private owner-only user preferences."
+    },
+    "/users/{userId}/likedPosts/{postId}": {
+      "schema": { "$ref": "#/entities/PostRef" },
+      "description": "Owner-scoped index of liked post IDs."
+    },
+    "/users/{userId}/savedPosts/{postId}": {
+      "schema": { "$ref": "#/entities/PostRef" },
+      "description": "Owner-scoped index of saved/bookmarked post IDs."
+    },
+    "/users/{userId}/following/{targetUid}": {
+      "schema": { "$ref": "#/entities/FollowingRef" },
+      "description": "Owner-scoped list of followed creator UIDs."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Activity notifications delivered to the owner."
+    },
+    "/publicProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public creator profiles without PII."
+    },
+    "/publicProfiles/{profileId}/followers/{followerId}": {
+      "schema": { "$ref": "#/entities/FollowerEdge" },
+      "description": "Follower edge documents under each creator profile."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Public real-time social feed posts."
+    },
+    "/posts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/LikeEdge" },
+      "description": "Atomic per-user like edge documents under posts."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Real-time comments under posts."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Public visual story cards."
+    }
+  }
+}
