@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Pulse"
+rootProject.name = "NEXORA"
 
 include(":app")

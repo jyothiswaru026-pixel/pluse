@@ -1,6 +1,6 @@
 {
-  "name": "Pulse",
-  "description": "Real-time social media app with live feed, stories, likes, comments, and user profiles synced with Firebase Firestore.",
+  "name": "NEXORA",
+  "description": "Digital opportunity and collaboration platform to discover, publish, save, and apply to opportunities in real time.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -11,15 +11,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.data.SocialRepository
+import androidx.lifecycle.viewmodel.initializer
+import com.example.data.NexoraRepository
 import com.example.ui.screens.AuthScreen
-import com.example.ui.screens.PulseApp
-import com.example.ui.theme.PulseTheme
-import com.example.ui.viewmodel.SocialViewModel
+import com.example.ui.screens.NexoraApp
+import com.example.ui.theme.NexoraTheme
+import com.example.ui.viewmodel.NexoraViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -30,58 +31,59 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AppContent()
+            NexoraRoot()
         }
     }
 }
 
 @Composable
-fun AppContent() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+private fun NexoraRoot() {
+    val auth = remember { Firebase.auth }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose {
-            Firebase.auth.removeAuthStateListener(listener)
-        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
     }
 
-    val user = currentUser
-    if (user == null) {
-        PulseTheme(darkTheme = true) {
-            AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+    val signedInUser = currentUser
+    if (signedInUser == null) {
+        NexoraTheme(darkTheme = true) {
+            AuthScreen(
+                onAuthSuccess = { currentUser = auth.currentUser }
+            )
         }
     } else {
-        val uid = user.uid
-        val displayName = user.displayName ?: user.email?.substringBefore("@") ?: "Creator"
-        val photoUrl = user.photoUrl?.toString()
-
+        val context = LocalContext.current.applicationContext
+        val uid = signedInUser.uid
         key(uid) {
-            val viewModel: SocialViewModel = viewModel(
+            val viewModel: NexoraViewModel = viewModel(
                 key = uid,
                 factory = viewModelFactory {
                     initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY]) {
-                            "APPLICATION_KEY missing from CreationExtras"
-                        }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
-                        SocialViewModel(
-                            repository = SocialRepository(db),
+                        val db = FirebaseFirestore.getInstance(
+                            context.getString(R.string.firestore_database_id)
+                        )
+                        NexoraViewModel(
+                            repository = NexoraRepository(db),
                             currentUserId = uid,
-                            initialDisplayName = displayName,
-                            initialPhotoUrl = photoUrl
+                            initialDisplayName = signedInUser.displayName ?: "Member",
+                            initialPhotoUrl = signedInUser.photoUrl?.toString()
                         )
                     }
                 }
             )
-            PulseApp(
-                viewModel = viewModel,
-                onSignedOut = { currentUser = Firebase.auth.currentUser }
-            )
+            val settings by viewModel.userSettings.collectAsStateWithLifecycle()
+            NexoraTheme(darkTheme = settings?.darkTheme ?: false) {
+                NexoraApp(
+                    viewModel = viewModel,
+                    userEmail = signedInUser.email,
+                    onSignedOut = { currentUser = auth.currentUser }
+                )
+            }
         }
     }
 }

@@ -2,12 +2,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global safety net: deny all reads and writes by default
+    // Default deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // --- GLOBAL HARDENED HELPERS ---
+    // --- GLOBAL HELPERS ---
 
     function isSignedIn() {
       return request.auth != null;
@@ -18,7 +18,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -41,106 +41,101 @@ service cloud.firestore {
       );
     }
 
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list &&
+             listVal.size() <= maxLen &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
     function isValidAccentKey(val) {
-      return val in ['CORAL', 'INDIGO', 'SUNSET', 'EMERALD', 'BERRY', 'OBSIDIAN'];
+      return val in ['PURPLE', 'BLUE', 'CYAN', 'EMERALD', 'VIOLET', 'SLATE'];
     }
 
-    function isValidCardStyle(val) {
-      return val in ['SUNSET', 'MIDNIGHT', 'AURORA', 'MATCHA', 'CORAL', 'STUDIO'];
+    function isValidCategory(val) {
+      return val in ['ENGINEERING', 'DESIGN', 'PRODUCT', 'MARKETING', 'RESEARCH', 'BUSINESS', 'CREATOR'];
     }
 
-    function isValidTopic(val) {
-      return val in ['DAILY', 'PHOTO', 'DESIGN', 'TRAVEL', 'MUSIC', 'FOOD', 'TECH'];
+    function isValidLocationType(val) {
+      return val in ['REMOTE', 'HYBRID', 'ONSITE'];
+    }
+
+    function isValidOpportunityType(val) {
+      return val in ['FULL_TIME', 'INTERNSHIP', 'FREELANCE', 'COLLABORATION', 'GRANT'];
+    }
+
+    function isValidCoverStyle(val) {
+      return val in ['ELECTRIC', 'AURORA', 'MIDNIGHT', 'COBALT', 'SLATE', 'TEAL'];
+    }
+
+    function isValidApplicationStatus(val) {
+      return val in ['SUBMITTED', 'IN_REVIEW', 'ACCEPTED', 'WITHDRAWN'];
     }
 
     // --- VALIDATION BLUEPRINTS ---
 
-    function isValidUserPrefs(data) {
+    function isValidUserSettings(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.darkTheme is bool &&
+             data.appAlerts is bool &&
+             data.oppAlerts is bool &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
 
-    function isValidPostRef(data, expectedPostId) {
-      return data.postId is string && data.postId == expectedPostId &&
-             data.postId.size() >= 1 && data.postId.size() <= 128 &&
-             isValidTimestamp(data.createdAt);
-    }
-
-    function isValidFollowingRef(data, expectedTargetUid) {
-      return data.targetUserId is string && data.targetUserId == expectedTargetUid &&
-             data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128 &&
+    function isValidSavedRef(data, expectedOppId) {
+      return data.opportunityId is string && data.opportunityId == expectedOppId &&
+             data.opportunityId.size() >= 1 && data.opportunityId.size() <= 128 &&
              isValidTimestamp(data.createdAt);
     }
 
     function isValidPublicProfile(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
              data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 24 &&
              data.handle.matches('^[a-z0-9_.]+$') &&
-             data.bio is string && data.bio.size() <= 180 &&
+             data.headline is string && data.headline.size() <= 90 &&
+             data.bio is string && data.bio.size() <= 280 &&
+             isValidStringList(data.skills, 12) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 60)) &&
              isValidOptionalHttpsUrl(data, 'photoUrl') &&
              isValidAccentKey(data.accentKey) &&
              data.visibility == 'PUBLIC' &&
-             data.postsCount is int && data.postsCount >= 0 && data.postsCount <= 1000000 &&
-             data.followersCount is int && data.followersCount >= 0 && data.followersCount <= 10000000 &&
-             data.followingCount is int && data.followingCount >= 0 && data.followingCount <= 1000000 &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
 
-    function isValidFollowerEdge(data, profileId, followerId) {
-      return data.followerId is string && data.followerId == followerId &&
-             data.targetUserId is string && data.targetUserId == profileId &&
-             isValidTimestamp(data.createdAt);
-    }
-
-    function isValidPost(data) {
+    function isValidOpportunity(data) {
       return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
-             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
-             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 24 &&
-             isValidOptionalHttpsUrl(data, 'authorPhotoUrl') &&
-             isValidAccentKey(data.authorAccentKey) &&
-             data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 500 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50 &&
+             data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 60 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 90 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 1500 &&
+             isValidCategory(data.category) &&
+             isValidLocationType(data.locationType) &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 60 &&
+             isValidOpportunityType(data.opportunityType) &&
+             isValidStringList(data.skills, 10) &&
+             data.deadlineMillis is int && data.deadlineMillis > 0 &&
              isValidOptionalHttpsUrl(data, 'imageUrl') &&
-             isValidCardStyle(data.cardStyle) &&
-             isValidTopic(data.topic) &&
-             (!('location' in data) || (data.location is string && data.location.size() <= 48)) &&
+             isValidCoverStyle(data.coverStyle) &&
              data.visibility == 'PUBLIC' &&
-             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 100000000 &&
-             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 100000000 &&
+             data.applicantsCount is int && data.applicantsCount >= 0 && data.applicantsCount <= 1000000 &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
 
-    function isValidLikeEdge(data, postId, likeUserId) {
-      return data.userId is string && data.userId == likeUserId &&
-             data.postId is string && data.postId == postId &&
-             isValidTimestamp(data.createdAt);
-    }
-
-    function isValidComment(data, postId) {
-      return data.postId is string && data.postId == postId &&
-             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
-             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
-             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 24 &&
-             isValidOptionalHttpsUrl(data, 'authorPhotoUrl') &&
-             isValidAccentKey(data.authorAccentKey) &&
-             data.text is string && data.text.size() >= 1 && data.text.size() <= 280 &&
-             isValidTimestamp(data.createdAt) &&
-             isValidTimestamp(data.updatedAt);
-    }
-
-    function isValidStory(data) {
-      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
-             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
-             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 24 &&
-             isValidOptionalHttpsUrl(data, 'authorPhotoUrl') &&
-             isValidAccentKey(data.authorAccentKey) &&
-             data.text is string && data.text.size() >= 1 && data.text.size() <= 180 &&
-             isValidCardStyle(data.cardStyle) &&
-             data.visibility == 'PUBLIC' &&
+    function isValidApplication(data) {
+      return data.applicantId is string && data.applicantId.size() >= 1 && data.applicantId.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() >= 1 && data.applicantName.size() <= 50 &&
+             data.applicantHandle is string && data.applicantHandle.size() >= 2 && data.applicantHandle.size() <= 24 &&
+             data.applicantHeadline is string && data.applicantHeadline.size() <= 90 &&
+             data.opportunityId is string && data.opportunityId.size() >= 1 && data.opportunityId.size() <= 128 &&
+             data.opportunityTitle is string && data.opportunityTitle.size() >= 1 && data.opportunityTitle.size() <= 90 &&
+             data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 60 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.coverNote is string && data.coverNote.size() >= 5 && data.coverNote.size() <= 600 &&
+             isValidOptionalHttpsUrl(data, 'portfolioUrl') &&
+             isValidApplicationStatus(data.status) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -148,62 +143,39 @@ service cloud.firestore {
     function isValidNotification(data, recipientId) {
       return data.recipientId is string && data.recipientId == recipientId &&
              data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
-             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 40 &&
-             data.actorHandle is string && data.actorHandle.size() >= 2 && data.actorHandle.size() <= 24 &&
-             isValidOptionalHttpsUrl(data, 'actorPhotoUrl') &&
-             data.type in ['LIKE', 'COMMENT', 'FOLLOW'] &&
-             (!('postId' in data) || (data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128)) &&
-             (!('snippet' in data) || (data.snippet is string && data.snippet.size() <= 120)) &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 50 &&
+             data.type in ['APPLICATION_RECEIVED', 'APPLICATION_SENT', 'OPPORTUNITY_LIVE', 'STATUS_UPDATE'] &&
+             (!('opportunityId' in data) || (data.opportunityId is string && data.opportunityId.size() >= 1 && data.opportunityId.size() <= 128)) &&
+             (!('snippet' in data) || (data.snippet is string && data.snippet.size() <= 160)) &&
              data.read is bool &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
 
-    // --- PRIVATE USER SPACE (OWNER ISOLATED) ---
+    // --- PRIVATE USER SPACE ---
 
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow create: if isOwner(userId) && isValidId(userId) &&
                        incoming().userId == userId &&
-                       incoming().keys().hasAll(['userId', 'darkTheme', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'darkTheme', 'createdAt', 'updatedAt']) &&
-                       isValidUserPrefs(incoming());
-      allow update: if isValidUserPrefs(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'darkTheme', 'appAlerts', 'oppAlerts', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'darkTheme', 'appAlerts', 'oppAlerts', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming());
+      allow update: if isValidUserSettings(incoming()) &&
                        isOwner(userId) && isValidId(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['darkTheme', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['darkTheme', 'appAlerts', 'oppAlerts', 'updatedAt']);
       allow delete: if isOwner(userId) && isValidId(userId);
 
-      match /likedPosts/{postId} {
-        allow get: if isOwner(userId) && isValidId(postId);
+      match /savedOpportunities/{oppId} {
+        allow get: if isOwner(userId) && isValidId(oppId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidId(postId) &&
-                         incoming().keys().hasAll(['postId', 'createdAt']) &&
-                         incoming().keys().hasOnly(['postId', 'createdAt']) &&
-                         isValidPostRef(incoming(), postId);
-        allow delete: if isOwner(userId) && isValidId(postId);
-      }
-
-      match /savedPosts/{postId} {
-        allow get: if isOwner(userId) && isValidId(postId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidId(postId) &&
-                         incoming().keys().hasAll(['postId', 'createdAt']) &&
-                         incoming().keys().hasOnly(['postId', 'createdAt']) &&
-                         isValidPostRef(incoming(), postId);
-        allow delete: if isOwner(userId) && isValidId(postId);
-      }
-
-      match /following/{targetUid} {
-        allow get: if isOwner(userId) && isValidId(targetUid);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidId(targetUid) &&
-                         targetUid != userId &&
-                         incoming().keys().hasAll(['targetUserId', 'createdAt']) &&
-                         incoming().keys().hasOnly(['targetUserId', 'createdAt']) &&
-                         isValidFollowingRef(incoming(), targetUid);
-        allow delete: if isOwner(userId) && isValidId(targetUid);
+        allow create: if isOwner(userId) && isValidId(oppId) &&
+                         incoming().keys().hasAll(['opportunityId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['opportunityId', 'createdAt']) &&
+                         isValidSavedRef(incoming(), oppId);
+        allow delete: if isOwner(userId) && isValidId(oppId);
       }
 
       match /notifications/{notifId} {
@@ -212,11 +184,13 @@ service cloud.firestore {
         allow create: if isSignedIn() && isValidId(userId) && isValidId(notifId) &&
                          incoming().actorId == request.auth.uid &&
                          incoming().recipientId == userId &&
-                         request.auth.uid != userId &&
                          incoming().read == false &&
-                         incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'actorHandle', 'type', 'read', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'actorHandle', 'actorPhotoUrl', 'type', 'postId', 'snippet', 'read', 'createdAt', 'updatedAt']) &&
-                         isValidNotification(incoming(), userId);
+                         incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'type', 'opportunityId', 'snippet', 'read', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming(), userId) && (
+                           request.auth.uid != userId ||
+                           incoming().type in ['APPLICATION_SENT', 'OPPORTUNITY_LIVE']
+                         );
         allow update: if isValidNotification(incoming(), userId) &&
                          isOwner(userId) && isValidId(notifId) &&
                          incoming().recipientId == existing().recipientId &&
@@ -227,146 +201,95 @@ service cloud.firestore {
       }
     }
 
-    // --- PUBLIC CREATOR PROFILES (NO PII) ---
+    // --- PUBLIC PROFILES (NO PII) ---
 
     match /publicProfiles/{profileId} {
       allow get: if isSignedIn() && isValidId(profileId);
       allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
       allow create: if isOwner(profileId) && isValidId(profileId) &&
                        incoming().userId == profileId &&
-                       incoming().postsCount == 0 &&
-                       incoming().followersCount == 0 &&
-                       incoming().followingCount == 0 &&
-                       incoming().keys().hasAll(['userId', 'displayName', 'handle', 'bio', 'accentKey', 'visibility', 'postsCount', 'followersCount', 'followingCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'handle', 'bio', 'photoUrl', 'accentKey', 'visibility', 'postsCount', 'followersCount', 'followingCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'handle', 'headline', 'bio', 'skills', 'accentKey', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'handle', 'headline', 'bio', 'skills', 'location', 'photoUrl', 'accentKey', 'visibility', 'createdAt', 'updatedAt']) &&
                        isValidPublicProfile(incoming());
-      allow update: if isSignedIn() && isValidId(profileId) && isValidPublicProfile(incoming()) &&
+      allow update: if isValidPublicProfile(incoming()) &&
+                       isOwner(profileId) && isValidId(profileId) &&
                        incoming().userId == existing().userId &&
                        incoming().visibility == existing().visibility &&
-                       incoming().createdAt == existing().createdAt && (
-                         // Action 1: Owner updates profile details or own counters
-                         (
-                           isOwner(profileId) &&
-                           incoming().followersCount == existing().followersCount &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'photoUrl', 'accentKey', 'postsCount', 'followingCount', 'updatedAt'])
-                         ) ||
-                         // Action 2: Atomic follow (+1) verified via existsAfter
-                         (
-                           request.auth.uid != profileId &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
-                           incoming().followersCount == existing().followersCount + 1 &&
-                           !exists(/databases/$(database)/documents/publicProfiles/$(profileId)/followers/$(request.auth.uid)) &&
-                           existsAfter(/databases/$(database)/documents/publicProfiles/$(profileId)/followers/$(request.auth.uid))
-                         ) ||
-                         // Action 3: Atomic unfollow (-1) verified via !existsAfter
-                         (
-                           request.auth.uid != profileId &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
-                           incoming().followersCount == existing().followersCount - 1 &&
-                           exists(/databases/$(database)/documents/publicProfiles/$(profileId)/followers/$(request.auth.uid)) &&
-                           !existsAfter(/databases/$(database)/documents/publicProfiles/$(profileId)/followers/$(request.auth.uid))
-                         )
-                       );
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'headline', 'bio', 'skills', 'location', 'photoUrl', 'accentKey', 'updatedAt']);
       allow delete: if isOwner(profileId) && isValidId(profileId);
-
-      match /followers/{followerId} {
-        allow get: if isSignedIn() && isValidId(profileId) && isValidId(followerId);
-        allow list: if isSignedIn() && existing().targetUserId == profileId;
-        allow create: if isOwner(followerId) && isValidId(profileId) &&
-                         followerId != profileId &&
-                         incoming().keys().hasAll(['followerId', 'targetUserId', 'createdAt']) &&
-                         incoming().keys().hasOnly(['followerId', 'targetUserId', 'createdAt']) &&
-                         isValidFollowerEdge(incoming(), profileId, followerId) &&
-                         exists(/databases/$(database)/documents/publicProfiles/$(profileId));
-        allow delete: if isOwner(followerId) && isValidId(profileId);
-      }
     }
 
-    // --- PUBLIC FEED POSTS ---
+    // --- OPPORTUNITIES ---
 
-    match /posts/{postId} {
-      allow get: if isSignedIn() && isValidId(postId);
+    match /opportunities/{oppId} {
+      allow get: if isSignedIn() && isValidId(oppId);
       allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
-      allow create: if isSignedIn() && isValidId(postId) &&
+      allow create: if isSignedIn() && isValidId(oppId) &&
                        incoming().authorId == request.auth.uid &&
-                       incoming().likesCount == 0 &&
-                       incoming().commentsCount == 0 &&
-                       incoming().keys().hasAll(['authorId', 'authorName', 'authorHandle', 'authorAccentKey', 'caption', 'cardStyle', 'topic', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorPhotoUrl', 'authorAccentKey', 'caption', 'imageUrl', 'cardStyle', 'topic', 'location', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
-                       isValidPost(incoming());
-      allow update: if isSignedIn() && isValidId(postId) && isValidPost(incoming()) &&
+                       incoming().applicantsCount == 0 &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'organization', 'title', 'description', 'category', 'locationType', 'location', 'opportunityType', 'skills', 'deadlineMillis', 'coverStyle', 'visibility', 'applicantsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'organization', 'title', 'description', 'category', 'locationType', 'location', 'opportunityType', 'skills', 'deadlineMillis', 'imageUrl', 'coverStyle', 'visibility', 'applicantsCount', 'createdAt', 'updatedAt']) &&
+                       isValidOpportunity(incoming());
+      allow update: if isSignedIn() && isValidId(oppId) && isValidOpportunity(incoming()) &&
                        incoming().authorId == existing().authorId &&
                        incoming().visibility == existing().visibility &&
                        incoming().createdAt == existing().createdAt && (
-                         // Action 1: Author edits post content
+                         // Action 1: Owner edits opportunity details
                          (
                            existing().authorId == request.auth.uid &&
-                           incoming().likesCount == existing().likesCount &&
-                           incoming().commentsCount == existing().commentsCount &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'imageUrl', 'cardStyle', 'topic', 'location', 'updatedAt'])
+                           incoming().applicantsCount == existing().applicantsCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['organization', 'title', 'description', 'category', 'locationType', 'location', 'opportunityType', 'skills', 'deadlineMillis', 'imageUrl', 'coverStyle', 'updatedAt'])
                          ) ||
-                         // Action 2: Atomic like (+1) verified via existsAfter
+                         // Action 2: Atomic application submit (+1)
                          (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
-                           incoming().likesCount == existing().likesCount + 1 &&
-                           !exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)) &&
-                           existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+                           incoming().diff(existing()).affectedKeys().hasOnly(['applicantsCount', 'updatedAt']) &&
+                           incoming().applicantsCount == existing().applicantsCount + 1 &&
+                           !exists(/databases/$(database)/documents/applications/$(oppId + '_' + request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/applications/$(oppId + '_' + request.auth.uid))
                          ) ||
-                         // Action 3: Atomic unlike (-1) verified via !existsAfter
+                         // Action 3: Atomic withdraw (-1)
                          (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
-                           incoming().likesCount == existing().likesCount - 1 &&
-                           exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)) &&
-                           !existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
-                         ) ||
-                         // Action 4: Comment counter increment/decrement by exactly 1
-                         (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
-                           (
-                             incoming().commentsCount == existing().commentsCount + 1 ||
-                             incoming().commentsCount == existing().commentsCount - 1
-                           )
+                           incoming().diff(existing()).affectedKeys().hasOnly(['applicantsCount', 'updatedAt']) &&
+                           incoming().applicantsCount == existing().applicantsCount - 1 &&
+                           exists(/databases/$(database)/documents/applications/$(oppId + '_' + request.auth.uid)) &&
+                           !existsAfter(/databases/$(database)/documents/applications/$(oppId + '_' + request.auth.uid))
                          )
                        );
-      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
-
-      match /likes/{likeUserId} {
-        allow get: if isSignedIn() && isValidId(postId) && isValidId(likeUserId);
-        allow list: if isSignedIn() && existing().userId == request.auth.uid;
-        allow create: if isOwner(likeUserId) && isValidId(postId) &&
-                         incoming().keys().hasAll(['userId', 'postId', 'createdAt']) &&
-                         incoming().keys().hasOnly(['userId', 'postId', 'createdAt']) &&
-                         isValidLikeEdge(incoming(), postId, likeUserId) &&
-                         exists(/databases/$(database)/documents/posts/$(postId));
-        allow delete: if isOwner(likeUserId) && isValidId(postId);
-      }
-
-      match /comments/{commentId} {
-        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId);
-        allow list: if isSignedIn() && existing().postId == postId;
-        allow create: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
-                         incoming().authorId == request.auth.uid &&
-                         incoming().keys().hasAll(['postId', 'authorId', 'authorName', 'authorHandle', 'authorAccentKey', 'text', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['postId', 'authorId', 'authorName', 'authorHandle', 'authorPhotoUrl', 'authorAccentKey', 'text', 'createdAt', 'updatedAt']) &&
-                         isValidComment(incoming(), postId) &&
-                         exists(/databases/$(database)/documents/posts/$(postId));
-        allow update: if false;
-        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().authorId == request.auth.uid;
-      }
+      allow delete: if isSignedIn() && isValidId(oppId) && existing().authorId == request.auth.uid;
     }
 
-    // --- PUBLIC STORIES ---
+    // --- APPLICATIONS ---
 
-    match /stories/{storyId} {
-      allow get: if isSignedIn() && isValidId(storyId);
-      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
-      allow create: if isSignedIn() && isValidId(storyId) &&
-                       incoming().authorId == request.auth.uid &&
-                       incoming().keys().hasAll(['authorId', 'authorName', 'authorHandle', 'authorAccentKey', 'text', 'cardStyle', 'visibility', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorPhotoUrl', 'authorAccentKey', 'text', 'cardStyle', 'visibility', 'createdAt', 'updatedAt']) &&
-                       isValidStory(incoming());
-      allow update: if false;
-      allow delete: if isSignedIn() && isValidId(storyId) && existing().authorId == request.auth.uid;
+    match /applications/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && (
+                    existing().applicantId == request.auth.uid ||
+                    existing().ownerId == request.auth.uid
+                  );
+      allow list: if isSignedIn() && (
+                     existing().applicantId == request.auth.uid ||
+                     existing().ownerId == request.auth.uid
+                   );
+      allow create: if isSignedIn() && isValidId(appId) &&
+                       incoming().applicantId == request.auth.uid &&
+                       appId == incoming().opportunityId + '_' + request.auth.uid &&
+                       incoming().status == 'SUBMITTED' &&
+                       incoming().keys().hasAll(['applicantId', 'applicantName', 'applicantHandle', 'applicantHeadline', 'opportunityId', 'opportunityTitle', 'organization', 'ownerId', 'coverNote', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['applicantId', 'applicantName', 'applicantHandle', 'applicantHeadline', 'opportunityId', 'opportunityTitle', 'organization', 'ownerId', 'coverNote', 'portfolioUrl', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidApplication(incoming()) &&
+                       exists(/databases/$(database)/documents/opportunities/$(incoming().opportunityId)) &&
+                       get(/databases/$(database)/documents/opportunities/$(incoming().opportunityId)).data.authorId == incoming().ownerId;
+      allow update: if isValidApplication(incoming()) &&
+                       isSignedIn() && isValidId(appId) &&
+                       incoming().applicantId == existing().applicantId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().opportunityId == existing().opportunityId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && (
+                         (existing().applicantId == request.auth.uid && incoming().status == 'WITHDRAWN') ||
+                         (existing().ownerId == request.auth.uid && incoming().status in ['IN_REVIEW', 'ACCEPTED'])
+                       );
+      allow delete: if isSignedIn() && isValidId(appId) && existing().applicantId == request.auth.uid;
     }
   }
 }

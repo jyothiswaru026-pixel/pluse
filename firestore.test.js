@@ -10,6 +10,7 @@ let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const ALICE_UID = "alice_123";
 const BOB_UID = "bob_456";
+const CHARLIE_UID = "charlie_789";
 
 const [emulatorHost, emulatorPortStr] = (
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
@@ -20,27 +21,8 @@ function pastDate(msAgo = 2000) {
   return new Date(Date.now() - msAgo);
 }
 
-function futureDate(msAhead = 60000) {
-  return new Date(Date.now() + msAhead);
-}
-
-async function seedProfile(uid, displayName, handle) {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    const now = pastDate(10000);
-    await context.firestore().collection("publicProfiles").doc(uid).set({
-      userId: uid,
-      displayName,
-      handle,
-      bio: "Bio",
-      accentKey: "CORAL",
-      visibility: "PUBLIC",
-      postsCount: 0,
-      followersCount: 0,
-      followingCount: 0,
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
+function futureTimestampMillis(days = 14) {
+  return Date.now() + days * 86400000;
 }
 
 before(async () => {
@@ -67,401 +49,216 @@ beforeEach(async () => {
   }
 });
 
-// --- UNAUTHENTICATED DENIAL ---
-
-test("Unauthenticated users cannot read or write any collection", async () => {
+test("Unauthenticated users are denied across all NEXORA collections", async () => {
   const db = testEnv.unauthenticatedContext().firestore();
-  await assertFails(db.collection("posts").where("visibility", "==", "PUBLIC").get());
-  await assertFails(db.collection("stories").where("visibility", "==", "PUBLIC").get());
+  await assertFails(db.collection("opportunities").where("visibility", "==", "PUBLIC").get());
   await assertFails(db.collection("publicProfiles").where("visibility", "==", "PUBLIC").get());
+  await assertFails(db.collection("applications").where("applicantId", "==", ALICE_UID).get());
   await assertFails(db.collection("users").doc(ALICE_UID).get());
-  await assertFails(
-    db.collection("posts").doc("p1").set({
-      authorId: ALICE_UID,
-      authorName: "Alice",
-      authorHandle: "alice",
-      authorAccentKey: "CORAL",
-      caption: "Nope",
-      cardStyle: "SUNSET",
-      topic: "DAILY",
-      visibility: "PUBLIC",
-      likesCount: 0,
-      commentsCount: 0,
-      createdAt: pastDate(),
-      updatedAt: pastDate(),
-    })
-  );
 });
 
-// --- PRIVATE USER SPACE & ISOLATION ---
-
-test("Private user prefs are strictly owner-isolated", async () => {
+test("User settings and saved opportunities are strictly owner-isolated", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const now = pastDate(5000);
+  const now = pastDate(4000);
 
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).set({
       userId: ALICE_UID,
-      darkTheme: false,
+      darkTheme: true,
+      appAlerts: true,
+      oppAlerts: true,
       createdAt: now,
       updatedAt: now,
     })
   );
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
-      darkTheme: true,
-      updatedAt: pastDate(1000),
-    })
-  );
-
-  // Cross-user read & write denied
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
-  await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).update({
       darkTheme: false,
-      updatedAt: pastDate(1000),
+      updatedAt: pastDate(500),
     })
   );
-  // Owner-scoped subcollections
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("savedPosts").doc("post1").set({
-      postId: "post1",
-      createdAt: pastDate(1000),
+    aliceDb.collection("users").doc(ALICE_UID).collection("savedOpportunities").doc("opp_1").set({
+      opportunityId: "opp_1",
+      createdAt: now,
     })
   );
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("savedPosts").get()
+    aliceDb.collection("users").doc(ALICE_UID).collection("savedOpportunities").get()
   );
   await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("savedPosts").get()
+    bobDb.collection("users").doc(ALICE_UID).collection("savedOpportunities").get()
   );
 });
 
-// --- PUBLIC PROFILES & ATOMIC FOLLOW ---
-
-test("Public profile create/update & atomic follow/unfollow", async () => {
+test("Public profiles support creation, filtered list, and owner-only edits", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const now = pastDate(5000);
+  const now = pastDate(4000);
 
-  // Valid create (no `id` key)
   await assertSucceeds(
     aliceDb.collection("publicProfiles").doc(ALICE_UID).set({
       userId: ALICE_UID,
-      displayName: "Alice",
-      handle: "alice_dev",
-      bio: "Hello Pulse",
-      accentKey: "CORAL",
+      displayName: "Alice Vance",
+      handle: "alice_vance",
+      headline: "Product Designer",
+      bio: "Designing modern SaaS products.",
+      skills: ["Figma", "Design Systems"],
+      location: "Remote",
+      accentKey: "PURPLE",
       visibility: "PUBLIC",
-      postsCount: 0,
-      followersCount: 0,
-      followingCount: 0,
       createdAt: now,
       updatedAt: now,
     })
   );
 
-  // Reject extra @DocumentId `id` field
-  await assertFails(
-    bobDb.collection("publicProfiles").doc(BOB_UID).set({
-      id: BOB_UID,
-      userId: BOB_UID,
-      displayName: "Bob",
-      handle: "bob_dev",
-      bio: "",
-      accentKey: "INDIGO",
-      visibility: "PUBLIC",
-      postsCount: 0,
-      followersCount: 0,
-      followingCount: 0,
-      createdAt: now,
-      updatedAt: now,
-    })
-  );
-
-  await seedProfile(BOB_UID, "Bob", "bob_dev");
-
-  // Filtered directory query succeeds; unfiltered fails
   await assertSucceeds(
-    aliceDb.collection("publicProfiles").where("visibility", "==", "PUBLIC").get()
+    bobDb.collection("publicProfiles").where("visibility", "==", "PUBLIC").get()
   );
-  await assertFails(aliceDb.collection("publicProfiles").get());
+  await assertFails(bobDb.collection("publicProfiles").get());
 
-  // Cross-user profile edit denied
   await assertFails(
     bobDb.collection("publicProfiles").doc(ALICE_UID).update({
-      displayName: "Hacked",
-      updatedAt: pastDate(1000),
+      headline: "Hijacked",
+      updatedAt: pastDate(500),
     })
   );
-
-  // Spoofed followersCount increment without follower edge doc fails
-  await assertFails(
-    aliceDb.collection("publicProfiles").doc(BOB_UID).update({
-      followersCount: 1,
-      updatedAt: pastDate(1000),
-    })
-  );
-
-  // Atomic follow batch succeeds
-  const followBatch = aliceDb.batch();
-  followBatch.set(
-    aliceDb.collection("publicProfiles").doc(BOB_UID).collection("followers").doc(ALICE_UID),
-    {
-      followerId: ALICE_UID,
-      targetUserId: BOB_UID,
-      createdAt: pastDate(1000),
-    }
-  );
-  followBatch.set(
-    aliceDb.collection("users").doc(ALICE_UID).collection("following").doc(BOB_UID),
-    {
-      targetUserId: BOB_UID,
-      createdAt: pastDate(1000),
-    }
-  );
-  followBatch.update(aliceDb.collection("publicProfiles").doc(BOB_UID), {
-    followersCount: 1,
-    updatedAt: pastDate(1000),
-  });
-  followBatch.update(aliceDb.collection("publicProfiles").doc(ALICE_UID), {
-    followingCount: 1,
-    updatedAt: pastDate(1000),
-  });
-  await assertSucceeds(followBatch.commit());
-
-  // Atomic unfollow batch succeeds
-  const unfollowBatch = aliceDb.batch();
-  unfollowBatch.delete(
-    aliceDb.collection("publicProfiles").doc(BOB_UID).collection("followers").doc(ALICE_UID)
-  );
-  unfollowBatch.delete(
-    aliceDb.collection("users").doc(ALICE_UID).collection("following").doc(BOB_UID)
-  );
-  unfollowBatch.update(aliceDb.collection("publicProfiles").doc(BOB_UID), {
-    followersCount: 0,
-    updatedAt: pastDate(500),
-  });
-  unfollowBatch.update(aliceDb.collection("publicProfiles").doc(ALICE_UID), {
-    followingCount: 0,
-    updatedAt: pastDate(500),
-  });
-  await assertSucceeds(unfollowBatch.commit());
 });
 
-// --- POSTS, ATOMIC LIKES & COMMENTS ---
-
-test("Posts CRUD, query alignment, atomic likes, and comments", async () => {
-  await seedProfile(ALICE_UID, "Alice", "alice_dev");
-  await seedProfile(BOB_UID, "Bob", "bob_dev");
-
+test("Opportunities CRUD, query alignment, atomic apply/withdraw, and review rules", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const created = pastDate(8000);
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = pastDate(6000);
 
-  // Create valid post (no `id`)
+  // Alice publishes an opportunity
   await assertSucceeds(
-    aliceDb.collection("posts").doc("post_1").set({
+    aliceDb.collection("opportunities").doc("opp_1").set({
       authorId: ALICE_UID,
-      authorName: "Alice",
-      authorHandle: "alice_dev",
-      authorAccentKey: "CORAL",
-      caption: "Golden hour on Pulse!",
-      cardStyle: "SUNSET",
-      topic: "PHOTO",
-      location: "San Francisco",
+      authorName: "Alice Vance",
+      organization: "Nexora Labs",
+      title: "Senior Product Designer",
+      description: "Lead our cross-platform design system and shape new collaborative tools.",
+      category: "DESIGN",
+      locationType: "REMOTE",
+      location: "Global Remote",
+      opportunityType: "FULL_TIME",
+      skills: ["Figma", "Prototyping", "UX"],
+      deadlineMillis: futureTimestampMillis(21),
+      coverStyle: "ELECTRIC",
       visibility: "PUBLIC",
-      likesCount: 0,
-      commentsCount: 0,
-      createdAt: created,
-      updatedAt: created,
-    })
-  );
-
-  // Reject future timestamp
-  await assertFails(
-    aliceDb.collection("posts").doc("post_future").set({
-      authorId: ALICE_UID,
-      authorName: "Alice",
-      authorHandle: "alice_dev",
-      authorAccentKey: "CORAL",
-      caption: "Future post",
-      cardStyle: "SUNSET",
-      topic: "DAILY",
-      visibility: "PUBLIC",
-      likesCount: 0,
-      commentsCount: 0,
-      createdAt: futureDate(),
-      updatedAt: futureDate(),
-    })
-  );
-
-  // Reject insecure http:// imageUrl
-  await assertFails(
-    aliceDb.collection("posts").doc("post_http").set({
-      authorId: ALICE_UID,
-      authorName: "Alice",
-      authorHandle: "alice_dev",
-      authorAccentKey: "CORAL",
-      caption: "Bad url",
-      imageUrl: "http://example.com/photo.jpg",
-      cardStyle: "SUNSET",
-      topic: "DAILY",
-      visibility: "PUBLIC",
-      likesCount: 0,
-      commentsCount: 0,
-      createdAt: created,
-      updatedAt: created,
-    })
-  );
-
-  // Filtered feed query succeeds; unfiltered fails
-  await assertSucceeds(
-    bobDb.collection("posts").where("visibility", "==", "PUBLIC").get()
-  );
-  await assertFails(bobDb.collection("posts").get());
-
-  // Spoofed likesCount without like edge fails
-  await assertFails(
-    bobDb.collection("posts").doc("post_1").update({
-      likesCount: 1,
-      updatedAt: pastDate(1000),
-    })
-  );
-
-  // Atomic like batch succeeds
-  const likeBatch = bobDb.batch();
-  likeBatch.set(
-    bobDb.collection("posts").doc("post_1").collection("likes").doc(BOB_UID),
-    {
-      userId: BOB_UID,
-      postId: "post_1",
-      createdAt: pastDate(1000),
-    }
-  );
-  likeBatch.set(
-    bobDb.collection("users").doc(BOB_UID).collection("likedPosts").doc("post_1"),
-    {
-      postId: "post_1",
-      createdAt: pastDate(1000),
-    }
-  );
-  likeBatch.update(bobDb.collection("posts").doc("post_1"), {
-    likesCount: 1,
-    updatedAt: pastDate(1000),
-  });
-  await assertSucceeds(likeBatch.commit());
-
-  // Comment create + counter increment batch succeeds
-  const commentBatch = bobDb.batch();
-  commentBatch.set(
-    bobDb.collection("posts").doc("post_1").collection("comments").doc("c_1"),
-    {
-      postId: "post_1",
-      authorId: BOB_UID,
-      authorName: "Bob",
-      authorHandle: "bob_dev",
-      authorAccentKey: "INDIGO",
-      text: "Love the colors!",
-      createdAt: pastDate(1000),
-      updatedAt: pastDate(1000),
-    }
-  );
-  commentBatch.update(bobDb.collection("posts").doc("post_1"), {
-    commentsCount: 1,
-    updatedAt: pastDate(1000),
-  });
-  await assertSucceeds(commentBatch.commit());
-
-  // Filtered comments query succeeds; unfiltered fails
-  await assertSucceeds(
-    aliceDb.collection("posts").doc("post_1").collection("comments").where("postId", "==", "post_1").get()
-  );
-  await assertFails(
-    aliceDb.collection("posts").doc("post_1").collection("comments").get()
-  );
-
-  // Cross-user post delete denied; non-author comment delete denied
-  await assertFails(bobDb.collection("posts").doc("post_1").delete());
-  await assertFails(
-    aliceDb.collection("posts").doc("post_1").collection("comments").doc("c_1").delete()
-  );
-
-  // Author can delete own comment and own post
-  await assertSucceeds(
-    bobDb.collection("posts").doc("post_1").collection("comments").doc("c_1").delete()
-  );
-  await assertSucceeds(aliceDb.collection("posts").doc("post_1").delete());
-});
-
-// --- STORIES & NOTIFICATIONS ---
-
-test("Stories and notifications enforce ownership and actor integrity", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
-  const now = pastDate(3000);
-
-  await assertSucceeds(
-    aliceDb.collection("stories").doc("story_1").set({
-      authorId: ALICE_UID,
-      authorName: "Alice",
-      authorHandle: "alice_dev",
-      authorAccentKey: "CORAL",
-      text: "Morning vibes",
-      cardStyle: "AURORA",
-      visibility: "PUBLIC",
+      applicantsCount: 0,
       createdAt: now,
       updatedAt: now,
     })
   );
-  await assertSucceeds(
-    bobDb.collection("stories").where("visibility", "==", "PUBLIC").get()
-  );
-  await assertFails(bobDb.collection("stories").get());
-  await assertFails(bobDb.collection("stories").doc("story_1").delete());
 
-  // Cross-user notification with real actorId succeeds
+  // Filtered query succeeds; unfiltered fails
   await assertSucceeds(
-    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_1").set({
+    bobDb.collection("opportunities").where("visibility", "==", "PUBLIC").get()
+  );
+  await assertFails(bobDb.collection("opportunities").get());
+
+  // Reject spoofed applicantsCount without application doc
+  await assertFails(
+    bobDb.collection("opportunities").doc("opp_1").update({
+      applicantsCount: 1,
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Bob submits deterministic atomic application batch
+  const appId = `opp_1_${BOB_UID}`;
+  const applyBatch = bobDb.batch();
+  applyBatch.set(bobDb.collection("applications").doc(appId), {
+    applicantId: BOB_UID,
+    applicantName: "Bob Rivera",
+    applicantHandle: "bob_rivera",
+    applicantHeadline: "Design Engineer",
+    opportunityId: "opp_1",
+    opportunityTitle: "Senior Product Designer",
+    organization: "Nexora Labs",
+    ownerId: ALICE_UID,
+    coverNote: "I have 6 years of experience building scalable design systems.",
+    portfolioUrl: "https://example.com/bob",
+    status: "SUBMITTED",
+    createdAt: pastDate(1000),
+    updatedAt: pastDate(1000),
+  });
+  applyBatch.update(bobDb.collection("opportunities").doc("opp_1"), {
+    applicantsCount: 1,
+    updatedAt: pastDate(1000),
+  });
+  await assertSucceeds(applyBatch.commit());
+
+  // Queries for applicant and owner succeed; Charlie is denied
+  await assertSucceeds(
+    bobDb.collection("applications").where("applicantId", "==", BOB_UID).get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("applications").where("ownerId", "==", ALICE_UID).get()
+  );
+  await assertFails(charlieDb.collection("applications").doc(appId).get());
+
+  // Owner updates status to IN_REVIEW
+  await assertSucceeds(
+    aliceDb.collection("applications").doc(appId).update({
+      status: "IN_REVIEW",
+      updatedAt: pastDate(400),
+    })
+  );
+
+  // Applicant withdraws atomically (-1)
+  const withdrawBatch = bobDb.batch();
+  withdrawBatch.delete(bobDb.collection("applications").doc(appId));
+  withdrawBatch.update(bobDb.collection("opportunities").doc("opp_1"), {
+    applicantsCount: 0,
+    updatedAt: pastDate(200),
+  });
+  await assertSucceeds(withdrawBatch.commit());
+});
+
+test("Notifications support cross-user application alerts and self activity alerts", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = pastDate(2000);
+
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n1").set({
       recipientId: ALICE_UID,
       actorId: BOB_UID,
-      actorName: "Bob",
-      actorHandle: "bob_dev",
-      type: "LIKE",
-      postId: "post_1",
-      snippet: "Nice shot!",
+      actorName: "Bob Rivera",
+      type: "APPLICATION_RECEIVED",
+      opportunityId: "opp_1",
+      snippet: "New application received",
       read: false,
       createdAt: now,
       updatedAt: now,
     })
   );
-
-  // Spoofed actorId denied
-  await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_spoof").set({
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n2").set({
       recipientId: ALICE_UID,
-      actorId: "someone_else",
-      actorName: "Bob",
-      actorHandle: "bob_dev",
-      type: "LIKE",
+      actorId: ALICE_UID,
+      actorName: "Alice Vance",
+      type: "OPPORTUNITY_LIVE",
+      opportunityId: "opp_1",
+      snippet: "Published live",
       read: false,
       createdAt: now,
       updatedAt: now,
     })
   );
-
-  // Bob cannot read Alice's notifications; Alice can read and mark read
   await assertFails(
     bobDb.collection("users").doc(ALICE_UID).collection("notifications").get()
   );
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").get()
-  );
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_1").update({
+    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n1").update({
       read: true,
-      updatedAt: pastDate(500),
+      updatedAt: pastDate(200),
     })
   );
 });

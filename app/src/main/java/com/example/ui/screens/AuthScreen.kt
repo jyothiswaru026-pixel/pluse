@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,8 +56,10 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.attemptAutoSignIn
 import com.example.data.onGoogleSignInClicked
-import com.example.ui.theme.PulseCoral
-import com.example.ui.theme.StoryRingColors
+import com.example.ui.components.NexoraWordmark
+import com.example.ui.theme.BrandGradient
+import com.example.ui.theme.NexoraBlue
+import com.example.ui.theme.NexoraPurple
 
 @Composable
 fun AuthScreen(
@@ -84,7 +86,7 @@ fun AuthScreen(
     }
 
     val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_auth_hero_1798523894960)
+        painterResource(R.drawable.img_nexora_hero_1798524435634)
     } else {
         null
     }
@@ -92,28 +94,27 @@ fun AuthScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0E1017))
+            .background(Color(0xFF0B0D14))
     ) {
         AsyncImage(
-            model = R.drawable.img_auth_hero_1798523894960,
-            contentDescription = "Pulse visual artwork",
+            model = R.drawable.img_nexora_hero_1798524435634,
+            contentDescription = "NEXORA landing artwork",
             placeholder = previewPainter,
             error = previewPainter,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
 
-        // Cinematic dark scrim for effortless text contrast
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFF0E1017).copy(alpha = 0.25f),
-                            Color(0xFF0E1017).copy(alpha = 0.52f),
-                            Color(0xFF0E1017).copy(alpha = 0.94f),
-                            Color(0xFF0E1017)
+                            Color(0xFF0B0D14).copy(alpha = 0.28f),
+                            Color(0xFF0B0D14).copy(alpha = 0.54f),
+                            Color(0xFF0B0D14).copy(alpha = 0.94f),
+                            Color(0xFF0B0D14)
                         )
                     )
                 )
@@ -122,42 +123,18 @@ fun AuthScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 520.dp)
+                .widthIn(max = 540.dp)
                 .align(Alignment.Center)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Brand Mark
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            NexoraWordmark(
+                lightOnDark = true,
                 modifier = Modifier.padding(top = 8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(Brush.linearGradient(StoryRingColors)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Favorite,
-                        contentDescription = "Pulse logo",
-                        tint = Color.White,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-                Text(
-                    text = "Pulse",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
-                )
-            }
+            )
 
-            // Bottom Editorial Hero + Sign-In Action
             AnimatedVisibility(
                 visible = heroVisible,
                 enter = fadeIn() + slideInVertically { it / 3 }
@@ -167,18 +144,19 @@ fun AuthScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(bottom = 16.dp)
                     ) {
-                        FeaturePill(Icons.Filled.Bolt, "Real-time")
-                        FeaturePill(Icons.Filled.Forum, "Stories & Chat")
+                        HeroChip(Icons.Filled.Bolt, "Real-time")
+                        HeroChip(Icons.Filled.Groups, "Collaborate")
+                        HeroChip(Icons.Filled.Verified, "Cloud Sync")
                     }
 
                     Text(
-                        text = "Moments that\nmove in real time.",
+                        text = "Discover your next\nbig opportunity.",
                         style = MaterialTheme.typography.displayLarge,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Share styled posts, live stories, and instant reactions with creators across Pulse.",
+                        text = "Publish roles, connect with ambitious builders, apply in seconds, and track every collaboration in one modern workspace.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color.White.copy(alpha = 0.78f)
                     )
@@ -186,14 +164,14 @@ fun AuthScreen(
                     if (errorMessage != null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         Surface(
-                            color = Color(0xFF4A1822),
+                            color = Color(0xFF3E1620),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = errorMessage ?: "",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFFFB5BE),
+                                color = Color(0xFFFFB4B4),
                                 modifier = Modifier.padding(12.dp)
                             )
                         }
@@ -217,16 +195,13 @@ fun AuthScreen(
                                     errorMessage = msg
                                 },
                                 scope = scope,
-                                onAuthCancelled = {
-                                    isLoading = false
-                                }
+                                onAuthCancelled = { isLoading = false }
                             )
                         },
                         enabled = !isLoading,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
-                            contentColor = Color(0xFF14151C),
-                            disabledContainerColor = Color.White.copy(alpha = 0.7f)
+                            contentColor = Color(0xFF11131A)
                         ),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
@@ -237,7 +212,7 @@ fun AuthScreen(
                         if (isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = PulseCoral,
+                                color = NexoraPurple,
                                 strokeWidth = 2.5.dp
                             )
                         } else {
@@ -245,7 +220,7 @@ fun AuthScreen(
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Brush.linearGradient(StoryRingColors)),
+                                    .background(Brush.linearGradient(BrandGradient)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -266,7 +241,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Instant cloud sync powered by Google Sign-In.",
+                        text = "Secured with Google Sign-In & live cloud sync.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.56f),
                         modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -278,30 +253,26 @@ fun AuthScreen(
 }
 
 @Composable
-private fun FeaturePill(icon: ImageVector, label: String) {
+private fun HeroChip(icon: ImageVector, label: String) {
     Surface(
-        color = Color.White.copy(alpha = 0.14f),
+        color = Color.White.copy(alpha = 0.12f),
         shape = RoundedCornerShape(999.dp),
-        modifier = Modifier.border(
-            width = 1.dp,
-            color = Color.White.copy(alpha = 0.22f),
-            shape = RoundedCornerShape(999.dp)
-        )
+        modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(999.dp))
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = PulseCoral,
-                modifier = Modifier.size(14.dp)
+                tint = NexoraBlue,
+                modifier = Modifier.size(13.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = Color.White
             )
         }

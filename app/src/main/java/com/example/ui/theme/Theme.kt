@@ -13,16 +13,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-private val PulseLightColorScheme = lightColorScheme(
-    primary = PulseCoral,
+private val NexoraLightColorScheme = lightColorScheme(
+    primary = NexoraPurple,
     onPrimary = Color.White,
-    primaryContainer = PulseCoralSoft,
-    onPrimaryContainer = PulseCoralDark,
-    secondary = PulseIndigo,
+    primaryContainer = NexoraPurpleSoft,
+    onPrimaryContainer = NexoraPurpleDark,
+    secondary = NexoraBlue,
     onSecondary = Color.White,
-    secondaryContainer = PulseIndigoSoft,
-    onSecondaryContainer = Color(0xFF282B8A),
-    tertiary = PulseTangerine,
+    secondaryContainer = NexoraBlueSoft,
+    onSecondaryContainer = Color(0xFF1D4ED8),
+    tertiary = NexoraCyan,
     onTertiary = Color.White,
     background = LightBackground,
     onBackground = LightTextPrimary,
@@ -33,55 +33,55 @@ private val PulseLightColorScheme = lightColorScheme(
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = LightSurfaceElevated,
     surfaceContainer = LightSurfaceVariant,
-    surfaceContainerHigh = Color(0xFFECE6E0),
-    surfaceContainerHighest = Color(0xFFE5DED7),
+    surfaceContainerHigh = Color(0xFFE7EAF3),
+    surfaceContainerHighest = Color(0xFFDDE1ED),
     outline = LightOutline,
     outlineVariant = LightOutlineSubtle,
-    error = Color(0xFFD92D20),
+    error = NexoraRose,
     onError = Color.White
 )
 
-private val PulseDarkColorScheme = darkColorScheme(
-    primary = PulseCoral,
-    onPrimary = Color.White,
-    primaryContainer = PulseCoralContainerDark,
-    onPrimaryContainer = Color(0xFFFFB5BE),
-    secondary = Color(0xFF8185FF),
-    onSecondary = Color(0xFF131538),
-    secondaryContainer = PulseIndigoContainerDark,
-    onSecondaryContainer = Color(0xFFD5D7FF),
-    tertiary = PulseTangerine,
-    onTertiary = Color(0xFF3A1200),
+private val NexoraDarkColorScheme = darkColorScheme(
+    primary = Color(0xFF8B7CFF),
+    onPrimary = Color(0xFF14103B),
+    primaryContainer = NexoraPurpleContainerDark,
+    onPrimaryContainer = Color(0xFFD6D0FF),
+    secondary = Color(0xFF60A5FA),
+    onSecondary = Color(0xFF0A204A),
+    secondaryContainer = NexoraBlueContainerDark,
+    onSecondaryContainer = Color(0xFFC9DFFF),
+    tertiary = Color(0xFF22D3EE),
+    onTertiary = Color(0xFF052A33),
     background = DarkBackground,
     onBackground = DarkTextPrimary,
     surface = DarkSurface,
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkTextSecondary,
-    surfaceContainerLowest = Color(0xFF0A0C12),
+    surfaceContainerLowest = Color(0xFF07090E),
     surfaceContainerLow = DarkSurface,
     surfaceContainer = DarkSurfaceElevated,
     surfaceContainerHigh = DarkSurfaceVariant,
-    surfaceContainerHighest = Color(0xFF262B40),
+    surfaceContainerHighest = Color(0xFF242A3E),
     outline = DarkOutline,
     outlineVariant = DarkOutlineSubtle,
-    error = Color(0xFFFF6B6B),
-    onError = Color(0xFF420006)
+    error = Color(0xFFFF7A7A),
+    onError = Color(0xFF420007)
 )
 
-val PulseShapes = Shapes(
+val NexoraShapes = Shapes(
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 @Composable
-fun PulseTheme(
+fun NexoraTheme(
     darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) PulseDarkColorScheme else PulseLightColorScheme
+    val colorScheme = if (darkTheme) NexoraDarkColorScheme else NexoraLightColorScheme
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -94,8 +94,8 @@ fun PulseTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = PulseTypography,
-        shapes = PulseShapes,
+        typography = NexoraTypography,
+        shapes = NexoraShapes,
         content = content
     )
 }
